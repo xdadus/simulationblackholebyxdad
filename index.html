@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Симуляция Черной Дыры</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            background: #000;
+            color: #fff;
+            font-family: Arial, sans-serif;
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        header {
+            padding: 20px;
+            text-align: center;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 10;
+        }
+        
+        h1 {
+            color: #4fc3f7;
+            margin-bottom: 10px;
+            text-shadow: 0 0 10px #4fc3f7;
+        }
+        
+        .container {
+            display: flex;
+            flex: 1;
+            position: relative;
+        }
+        
+        #blackHoleCanvas {
+            flex: 1;
+            display: block;
+            cursor: crosshair;
+        }
+        
+        .controls {
+            width: 300px;
+            padding: 20px;
+            background: rgba(20, 20, 40, 0.9);
+            border-left: 2px solid #4fc3f7;
+            overflow-y: auto;
+        }
+        
+        .control-group {
+            margin-bottom: 20px;
+        }
+        
+        h3 {
+            color: #4fc3f7;
+            margin-bottom: 10px;
+            border-bottom: 1px solid #4fc3f7;
+            padding-bottom: 5px;
+        }
+        
+        label {
+            display: block;
+            margin: 8px 0 4px;
+            color: #90caf9;
+        }
+        
+        input[type="range"] {
+            width: 100%;
+            margin: 5px 0;
+        }
+        
+        .value-display {
+            display: inline-block;
+            width: 60px;
+            text-align: right;
+            color: #ffcc80;
+        }
+        
+        button {
+            background: linear-gradient(45deg, #1565c0, #4fc3f7);
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            margin: 5px;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: transform 0.2s;
+            width: 100%;
+        }
+        
+        button:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 15px #4fc3f7;
+        }
+        
+        .info {
+            background: rgba(0, 30, 60, 0.8);
+            padding: 10px;
+            border-radius: 5px;
+            margin-top: 10px;
+            font-size: 0.9em;
+            color: #bbdefb;
+        }
+        
+        #stats {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px;
+            border-radius: 5px;
+            font-size: 0.9em;
+        }
+        
+        .particle {
+            position: absolute;
+            border-radius: 50%;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Симуляция Черной Дыры</h1>
+        <p>Гравитационное линзирование и аккреционный диск</p>
+    </header>
+    
+    <div class="container">
+        <canvas id="blackHoleCanvas"></canvas>
+        
+        <div class="controls">
+            <div class="control-group">
+                <h3>Параметры Черной Дыры</h3>
+                <label>Масса: <span id="massValue" class="value-display">1000</span></label>
+                <input type="range" id="mass" min="100" max="5000" value="1000" step="100">
+                
+                <label>Вращение: <span id="spinValue" class="value-display">0.5</span></label>
+                <input type="range" id="spin" min="0" max="0.99" value="0.5" step="0.01">
+                
+                <label>Размер горизонта: <span id="radiusValue" class="value-display">50</span></label>
+                <input type="range" id="radius" min="20" max="200" value="50" step="5">
+            </div>
+            
+            <div class="control-group">
+                <h3>Аккреционный диск</h3>
+                <label>Включить диск: <input type="checkbox" id="showDisk" checked></label>
+                
+                <label>Температура: <span id="tempValue" class="value-display">5000</span> K</label>
+                <input type="range" id="temperature" min="1000" max="10000" value="5000" step="100">
+                
+                <label>Толщина диска: <span id="thicknessValue" class="value-display">0.3</span></label>
+                <input type="range" id="thickness" min="0.1" max="1" value="0.3" step="0.05">
+            </div>
+            
+            <div class="control-group">
+                <h3>Звездное поле</h3>
+                <label>Количество звезд: <span id="starsValue" class="value-display">500</span></label>
+                <input type="range" id="stars" min="50" max="2000" value="500" step="50">
+                
+                <label>Добавить галактику: <input type="checkbox" id="showGalaxy" checked></label>
+            </div>
+            
+            <div class="control-group">
+                <h3>Управление</h3>
+                <button id="resetBtn">Сбросить симуляцию</button>
+                <button id="addParticleBtn">Добавить частицу</button>
+                <button id="toggleAnimation">Пауза / Пуск</button>
+                <button id="captureBtn">Сохранить изображение</button>
+            </div>
+            
+            <div class="info">
+                <p><strong>Инструкция:</strong></p>
+                <p>• Кликните на холст, чтобы добавить частицу</p>
+                <p>• Частицы покажут искривление пространства-времени</p>
+                <p>• Используйте ползунки для изменения параметров</p>
+            </div>
+        </div>
+    </div>
+    
+    <div id="stats">
+        Частиц: <span id="particleCount">0</span> |
+        FPS: <span id="fps">60</span>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('blackHoleCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Настройка размера canvas
+        function resizeCanvas() {
+            canvas.width = window.innerWidth - 300;
+            canvas.height = window.innerHeight - 100;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+        
+        // Параметры черной дыры
+        let blackHole = {
+            x: canvas.width / 2,
+            y: canvas.height / 2,
+            mass: 1000,
+            radius: 50,
+            spin: 0.5,
+            color: '#000000'
+        };
+        
+        // Аккреционный диск
+        let accretionDisk = {
+            enabled: true,
+            innerRadius: blackHole.radius * 1.5,
+            outerRadius: blackHole.radius * 8,
+            thickness: 0.3,
+            temperature: 5000,
+            particles: []
+        };
+        
+        // Звездное поле
+        let stars = [];
+        const starCount = 500;
+        
+        // Частицы для симуляции
+        let particles = [];
+        
+        // Фоновая галактика
+        let galaxy = {
+            enabled: true,
+            x: canvas.width * 0.7,
+            y: canvas.height * 0.3,
+            radius: 80,
+            angle: 0
+        };
+        
+        // Анимация
+        let animationId = null;
+        let lastTime = 0;
+        let fps = 60;
+        let isAnimating = true;
+        
+        // Инициализация звездного поля
+        function initStars() {
+            stars = [];
+            for (let i = 0; i < document.getElementById('stars').value; i++) {
+                stars.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    size: Math.random() * 2 + 0.5,
+                    brightness: Math.random() * 0.8 + 0.2,
+                    originalX: 0,
+                    originalY: 0
+                });
+            }
+        }
+        
+        // Инициализация аккреционного диска
+        function initAccretionDisk() {
+            accretionDisk.particles = [];
+            if (!accretionDisk.enabled) return;
+            
+            for (let i = 0; i < 200; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const distance = accretionDisk.innerRadius + 
+                    Math.random() * (accretionDisk.outerRadius - accretionDisk.innerRadius);
+                
+                accretionDisk.particles.push({
+                    x: blackHole.x + Math.cos(angle) * distance,
+                    y: blackHole.y + Math.sin(angle) * distance,
+                    angle: angle,
+                    distance: distance,
+                    speed: 0.02 / Math.sqrt(distance / blackHole.radius),
+                    size: Math.random() * 2 + 1
+                });
+            }
+        }
+        
+        // Функция гравитационного линзирования
+        function gravitationalLens(x, y) {
+            const dx = x - blackHole.x;
+            const dy = y - blackHole.y;
+            const distance = Math.sqrt(dx * dx + dy * dy);
+            
+            if (distance < blackHole.radius) {
+                return { x: blackHole.x, y: blackHole.y };
+            }
+            
+            const r = distance;
+            const rs = blackHole.radius * 2; // Радиус Шварцшильда
+            const deflection = rs / r;
+            
+            const angle = Math.atan2(dy, dx);
+            const newAngle = angle + deflection;
+            
+            const newDistance = r * (1 + deflection * blackHole.spin);
+            return {
+                x: blackHole.x + Math.cos(newAngle) * newDistance,
+                y: blackHole.y + Math.sin(newAngle) * newDistance
+            };
+        }
+        
+        // Отрисовка черной дыры
+        function drawBlackHole() {
+            // Аккреционный диск
+            if (accretionDisk.enabled) {
+                // Вращение диска
+                accretionDisk.particles.forEach(p => {
+                    p.angle += p.speed;
+                    p.x = blackHole.x + Math.cos(p.angle) * p.distance;
+                    p.y = blackHole.y + Math.sin(p.angle) * p.distance;
+                });
+                
+                // Рисуем диск
+                const gradient = ctx.createRadialGradient(
+                    blackHole.x, blackHole.y, accretionDisk.innerRadius,
+                    blackHole.x, blackHole.y, accretionDisk.outerRadius
+                );
+                
+                // Цвет в зависимости от температуры
+                const temp = accretionDisk.temperature;
+                let color1, color2, color3;
+                
+                if (temp < 3000) {
+                    color1 = '#ff6b6b';
+                    color2 = '#ffa726';
+                    color3 = '#ffee58';
+                } else if (temp < 6000) {
+                    color1 = '#ffee58';
+                    color2 = '#4fc3f7';
+                    color3 = '#9575cd';
+                } else {
+                    color1 = '#9575cd';
+                    color2 = '#f06292';
+                    color3 = '#4fc3f7';
+                }
+                
+                gradient.addColorStop(0, color1);
+                gradient.addColorStop(0.5, color2);
+                gradient.addColorStop(1, color3);
+                
+                ctx.beginPath();
+                ctx.arc(blackHole.x, blackHole.y, accretionDisk.outerRadius, 0, Math.PI * 2);
+                ctx.fillStyle = gradient;
+                ctx.globalAlpha = 0.7;
+                ctx.fill();
+                ctx.globalAlpha = 1;
+                
+                // Частицы диска
+                accretionDisk.particles.forEach(p => {
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(255, ${200 + Math.sin(p.angle) * 55}, ${100 + Math.cos(p.angle) * 55}, 0.8)`;
+                    ctx.fill();
+                });
+            }
+            
+            // Тень черной дыры (горизонт событий)
+            const shadowGradient = ctx.createRadialGradient(
+                blackHole.x, blackHole.y, blackHole.radius * 0.8,
+                blackHole.x, blackHole.y, blackHole.radius * 1.2
+            );
+            shadowGradient.addColorStop(0, '#000000');
+            shadowGradient.addColorStop(1, '#1a237e');
+            
+            ctx.beginPath();
+            ctx.arc(blackHole.x, blackHole.y, blackHole.radius, 0, Math.PI * 2);
+            ctx.fillStyle = shadowGradient;
+            ctx.fill();
+            
+            // Фотонная сфера
+            ctx.beginPath();
+            ctx.arc(blackHole.x, blackHole.y, blackHole.radius * 1.5, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(79, 195, 247, 0.3)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+        }
+        
+        // Отрисовка звездного поля с линзированием
+        function drawStars() {
+            stars.forEach(star => {
+                const lensed = gravitationalLens(star.x, star.y);
+                
+                // Пропускаем звезды за черной дырой
+                if (Math.abs(lensed.x - blackHole.x) < blackHole.radius * 2 && 
+                    Math.abs(lensed.y - blackHole.y) < blackHole.radius * 2) {
+                    return;
+                }
+                
+                ctx.beginPath();
+                ctx.arc(lensed.x, lensed.y, star.size, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(255, 255, 255, ${star.brightness})`;
+                ctx.fill();
+                
+                // Эффект искажения для близких звезд
+                const dx = star.x - blackHole.x;
+                const dy = star.y - blackHole.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                
+                if (distance < blackHole.radius * 10) {
+                    const stretch = (blackHole.radius * 10 - distance) / (blackHole.radius * 10);
+                    ctx.save();
+                    ctx.translate(lensed.x, lensed.y);
+                    ctx.rotate(Math.atan2(dy, dx));
+                    ctx.scale(1, 1 - stretch * 0.8);
+                    ctx.beginPath();
+                    ctx.arc(0, 0, star.size * (1 + stretch), 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(255, 255, 200, ${star.brightness * 0.7})`;
+                    ctx.fill();
+                    ctx.restore();
+                }
+            });
+        }
+        
+        // Отрисовка фоновой галактики
+        function drawGalaxy() {
+            if (!galaxy.enabled) return;
+            
+            galaxy.angle += 0.002;
+            
+            ctx.save();
+            ctx.translate(galaxy.x, galaxy.y);
+            ctx.rotate(galaxy.angle);
+            
+            const galaxyGradient = ctx.createRadialGradient(0, 0, 0, 0, 0, galaxy.radius);
+            galaxyGradient.addColorStop(0, 'rgba(187, 222, 251, 0.8)');
+            galaxyGradient.addColorStop(0.7, 'rgba(30, 136, 229, 0.4)');
+            galaxyGradient.addColorStop(1, 'rgba(13, 71, 161, 0.1)');
+            
+            // Спиральные рукава
+            for (let i = 0; i < 3; i++) {
+                ctx.beginPath();
+                for (let angle = 0; angle < Math.PI * 2; angle += 0.1) {
+                    const radius = galaxy.radius * (0.3 + 0.7 * Math.abs(Math.sin(angle * 3 + i * Math.PI * 2/3)));
+                    const x = Math.cos(angle) * radius;
+                    const y = Math.sin(angle) * radius * 0.3;
+                    
+                    if (angle === 0) {
+                        ctx.moveTo(x, y);
+                    } else {
+                        ctx.lineTo(x, y);
+                    }
+                }
+                ctx.closePath();
+                ctx.fillStyle = galaxyGradient;
+                ctx.fill();
+            }
+            
+            ctx.restore();
+            
+            // Линзирование галактики
+            const lensedGalaxy = gravitationalLens(galaxy.x, galaxy.y);
+            ctx.save();
+            ctx.translate(lensedGalaxy.x, lensedGalaxy.y);
+            ctx.rotate(galaxy.angle);
+            
+            // Искаженное изображение галактики
+            ctx.beginPath();
+            ctx.ellipse(0, 0, galaxy.radius * 1.5, galaxy.radius * 0.5, 0, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(30, 136, 229, 0.3)';
+            ctx.fill();
+            
+            ctx.restore();
+        }
+        
+        // Симуляция частиц
+        function simulateParticles() {
+            particles.forEach((particle, index) => {
+                // Гравитационное притяжение
+                const dx = blackHole.x - particle.x;
+                const dy = blackHole.y - particle.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                
+                if (distance < blackHole.radius) {
+                    // Частица попала в черную дыру
+                    particles.splice(index, 1);
+                    return;
+                }
+                
+                // Сила гравитации (упрощенная)
+                const force = blackHole.mass / (distance * distance);
+                particle.vx += (dx / distance) * force * 0.1;
+                particle.vy += (dy / distance) * force * 0.1;
+                
+                // Обновление позиции
+                particle.x += particle.vx;
+                particle.y += particle.vy;
+                
+                // Затухание скорости (трение)
+                particle.vx *= 0.99;
+                particle.vy *= 0.99;
+                
+                // Уменьшение времени жизни
+                particle.life -= 0.5;
+                
+                if (particle.life <= 0) {
+                    particles.splice(index, 1);
+                }
+            });
+        }
+        
+        // Отрисовка частиц
+        function drawParticles() {
+            particles.forEach(particle => {
+                const alpha = particle.life / 100;
+                const size = particle.size * (particle.life / 100);
+                
+                ctx.beginPath();
+                ctx.arc(particle.x, particle.y, size, 0, Math.PI * 2);
+                
+                // Градиент для частицы
+                const gradient = ctx.createRadialGradient(
+                    particle.x, particle.y, 0,
+                    particle.x, particle.y, size
+                );
+                gradient.addColorStop(0, `rgba(255, 100, 100, ${alpha})`);
+                gradient.addColorStop(1, `rgba(255, 200, 50, ${alpha * 0.3})`);
+                
+                ctx.fillStyle = gradient;
+                ctx.fill();
+                
+                // Хвост частицы
+                ctx.beginPath();
+                ctx.moveTo(particle.x, particle.y);
+                ctx.lineTo(particle.x - particle.vx * 5, particle.y - particle.vy * 5);
+                ctx.strokeStyle = `rgba(255, 150, 50, ${alpha * 0.5})`;
+                ctx.lineWidth = size / 2;
+                ctx.stroke();
+            });
+        }
+        
+        // Основной цикл анимации
+        function animate(timestamp) {
+            if (!lastTime) lastTime = timestamp;
+            const deltaTime = timestamp - lastTime;
+            lastTime = timestamp;
+            
+            // Расчет FPS
+            fps = Math.round(1000 / deltaTime);
+            
+            // Очистка canvas
+            ctx.fillStyle = 'rgba(0, 0, 20, 0.1)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Рисование элементов
+            drawStars();
+            drawGalaxy();
+            drawParticles();
+            drawBlackHole();
+            
+            // Симуляция
+            simulateParticles();
+            
+            // Обновление статистики
+            document.getElementById('particleCount').textContent = particles.length;
+            document.getElementById('fps').textContent = fps;
+            
+            if (isAnimating) {
+                animationId = requestAnimationFrame(animate);
+            }
+        }
+        
+        // Добавление частицы
+        function addParticle(x, y) {
+            particles.push({
+                x: x,
+                y: y,
+                vx: (Math.random() - 0.5) * 4,
+                vy: (Math.random() - 0.5) * 4,
+                size: Math.random() * 3 + 2,
+                life: 100,
+                color: `hsl(${Math.random() * 60 + 20}, 100%, 60%)`
+            });
+        }
+        
+        // Обработчики событий
+        canvas.addEventListener('click', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            addParticle(x, y);
+        });
+        
+        canvas.addEventListener('mousemove', (e) => {
+            if (e.buttons === 1) { // Левая кнопка мыши зажата
+                const rect = canvas.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                addParticle(x, y);
+            }
+        });
+        
+        // Управление элементами
+        document.getElementById('mass').addEventListener('input', (e) => {
+            blackHole.mass = parseInt(e.target.value);
+            document.getElementById('massValue').textContent = blackHole.mass;
+        });
+        
+        document.getElementById('spin').addEventListener('input', (e) => {
+            blackHole.spin = parseFloat(e.target.value);
+            document.getElementById('spinValue').textContent = blackHole.spin.toFixed(2);
+        });
+        
+        document.getElementById('radius').addEventListener('input', (e) => {
+            blackHole.radius = parseInt(e.target.value);
+            accretionDisk.innerRadius = blackHole.radius * 1.5;
+            accretionDisk.outerRadius = blackHole.radius * 8;
+            document.getElementById('radiusValue').textContent = blackHole.radius;
+            initAccretionDisk();
+        });
+        
+        document.getElementById('showDisk').addEventListener('change', (e) => {
+            accretionDisk.enabled = e.target.checked;
+            initAccretionDisk();
+        });
+        
+        document.getElementById('temperature').addEventListener('input', (e) => {
+            accretionDisk.temperature = parseInt(e.target.value);
+            document.getElementById('tempValue').textContent = accretionDisk.temperature;
+        });
+        
+        document.getElementById('thickness').addEventListener('input', (e) => {
+            accretionDisk.thickness = parseFloat(e.target.value);
+            document.getElementById('thicknessValue').textContent = accretionDisk.thickness.toFixed(2);
+        });
+        
+        document.getElementById('stars').addEventListener('input', (e) => {
+            initStars();
+            document.getElementById('starsValue').textContent = e.target.value;
+        });
+        
+        document.getElementById('showGalaxy').addEventListener('change', (e) => {
+            galaxy.enabled = e.target.checked;
+        });
+        
+        document.getElementById('resetBtn').addEventListener('click', () => {
+            particles = [];
+            initStars();
+            initAccretionDisk();
+        });
+        
+        document.getElementById('addParticleBtn').addEventListener('click', () => {
+            for (let i = 0; i < 10; i++) {
+                addParticle(
+                    Math.random() * canvas.width,
+                    Math.random() * canvas.height
+                );
+            }
+        });
+        
+        document.getElementById('toggleAnimation').addEventListener('click', () => {
+            isAnimating = !isAnimating;
+            if (isAnimating) {
+                animate();
+            }
+        });
+        
+        document.getElementById('captureBtn').addEventListener('click', () => {
+            const link = document.createElement('a');
+            link.download = 'черная-дыра.png';
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+        });
+        
+        // Инициализация
+        initStars();
+        initAccretionDisk();
+        
+        // Запуск анимации
+        animate();
+    </script>
+</body>
+</html>
